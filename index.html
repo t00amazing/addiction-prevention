@@ -2218,6 +2218,23 @@ body::before {
     <button class="btn btn-primary" style="width:200px;" onclick="togglePause()">▶ 계속하기</button>
   </div>
 
+  <!-- 수료증 이미지 보기 오버레이 (모바일: 길게 눌러 저장) -->
+  <div id="cert-image-overlay" style="display:none; position:fixed; inset:0; z-index:10000;
+    background:rgba(0,0,0,0.92); flex-direction:column; align-items:center; justify-content:center;
+    padding:16px; box-sizing:border-box;">
+    <div style="width:100%; max-width:420px; display:flex; flex-direction:column; align-items:center;">
+      <img id="cert-image-output" src="" alt="마약 중독 예방 마스터 수료증"
+        style="max-width:100%; max-height:68vh; width:auto; height:auto;
+        border-radius:6px; box-shadow:0 0 40px rgba(100,200,230,0.15); display:block;">
+      <p style="font-size:13px; color:rgba(220,240,248,0.75); text-align:center;
+        line-height:1.8; margin:16px 0 4px;">
+        📱 이미지를 <b style="color:var(--green-light);">길게 눌러서</b> '이미지 저장'을 선택하세요<br>
+        <span style="font-size:12px; color:rgba(220,240,248,0.4);">저장이 안 되면 이 화면을 그대로 캡처해도 좋아요</span>
+      </p>
+      <button class="btn btn-ghost" style="width:160px; margin-top:8px;" onclick="closeCertImageOverlay()">닫기</button>
+    </div>
+  </div>
+
   <!-- ════════════════════════════════
        SCREEN 5a: 성공 + 영상
   ════════════════════════════════ -->
@@ -3684,6 +3701,25 @@ function _showCertificate() {
 }
 
 
+function _isTouchDevice() {
+  return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    ('ontouchstart' in window) ||
+    (navigator.maxTouchPoints > 0);
+}
+
+function showCertImageOverlay(dataUrl) {
+  var overlay = document.getElementById('cert-image-overlay');
+  var img = document.getElementById('cert-image-output');
+  if (!overlay || !img) return;
+  img.src = dataUrl;
+  overlay.style.display = 'flex';
+}
+
+function closeCertImageOverlay() {
+  var overlay = document.getElementById('cert-image-overlay');
+  if (overlay) overlay.style.display = 'none';
+}
+
 function downloadCertificateImage() {
   var certEl = document.getElementById('certificate');
   var btn = document.getElementById('btn-download-cert');
@@ -3703,13 +3739,21 @@ function downloadCertificateImage() {
     scale: 2,
     useCORS: true
   }).then(function(canvas) {
-    var nameVal = (document.getElementById('student-name').value || '수료증').trim();
-    var link = document.createElement('a');
-    link.download = '마약중독예방_수료증_' + nameVal + '.png';
-    link.href = canvas.toDataURL('image/png');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    var dataUrl = canvas.toDataURL('image/png');
+
+    if (_isTouchDevice()) {
+      // 모바일/터치 기기: 다운로드 속성이 무시되는 경우가 많아
+      // 실제 <img>로 띄워서 길게 눌러 저장하거나 화면 캡처를 하도록 안내
+      showCertImageOverlay(dataUrl);
+    } else {
+      var nameVal = (document.getElementById('student-name').value || '수료증').trim();
+      var link = document.createElement('a');
+      link.download = '마약중독예방_수료증_' + nameVal + '.png';
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
   }).catch(function(err) {
     console.error('수료증 이미지 생성 실패:', err);
     alert('이미지 저장에 실패했어요. 다시 시도해주세요!');
